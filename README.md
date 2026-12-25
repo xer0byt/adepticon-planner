@@ -14,6 +14,7 @@ It is a static site with no build step, server or account.
 | --- | --- |
 | `index.html` | The whole app: markup, styles and script |
 | `events.json` | The built-in schedule |
+| `tools/update_schedule.py` | Turns a new AdeptiCon spreadsheet into `events.json` |
 | `favicon.svg` | Tab icon |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 
@@ -39,9 +40,16 @@ If the repository is renamed or gets a custom domain, change the `canonical` and
 
 AdeptiCon says events can change through January 9. Visitors can load a newer official `.xlsx` themselves under **My schedule > Schedule updates**; it stays in their browser.
 
-To change the built-in schedule for everyone:
+To change the built-in schedule for everyone, download the new spreadsheet and run the converter with the date AdeptiCon gives for it (Python 3.11 or newer, nothing to install):
 
-1. Replace `events.json`. It is an array with one row per event:
-   `[code, name, type, game, start, end, cost, capacity, experience, materials, instructor, seminar format, skill level]`.
-   `start` and `end` are minutes since midnight on Wednesday, April 7, 2027, local time, or `null` for all-weekend events.
-2. In `index.html`, change `DATA_V` to the new schedule's date and update the date in the page header. A new `DATA_V` also retires any older spreadsheet a visitor loaded.
+```bash
+python3 tools/update_schedule.py schedule.xlsx --date 2027-01-09 --dry-run
+```
+
+That lists events added, removed, moved or changed. Run it again without `--dry-run` to rewrite `events.json` and the schedule date in `index.html`, then commit both files. If the spreadsheet has a problem, such as an unreadable date or a duplicate code, the script says so and changes nothing.
+
+The new date also retires any older spreadsheet a visitor loaded.
+
+`events.json` has one row per event:
+`[code, name, type, game, start, end, cost, capacity, experience, materials, instructor, seminar format, skill level]`.
+`start` and `end` are minutes since midnight on Wednesday, April 7, 2027, local time, or `null` for all-weekend events.
