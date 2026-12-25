@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AdeptiCon 2027 planner</title>
+<meta name="description" content="An unofficial schedule planner for the AdeptiCon 2027 tabletop gaming convention. Browse events by day, game, type and price, spot overlaps on a timeline, and export your picks to a calendar.">
+<link rel="canonical" href="https://xer0byt.github.io/adepticon-planner/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AdeptiCon 2027 planner (unofficial)">
+<meta property="og:description" content="An unofficial schedule planner for the AdeptiCon 2027 tabletop gaming convention. Browse events by day, game, type and price, spot overlaps on a timeline, and export your picks to a calendar.">
+<meta property="og:url" content="https://xer0byt.github.io/adepticon-planner/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Petrol = yours, yellow = the event in focus, red = a clash, amber = a soft overlap */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1518);--ink:light-dark(#10232a,#e9f1f2);--mute:light-dark(#4d636a,#9db3b8);--line:light-dark(#d5dfe1,#22363c);--soft:light-dark(#eef3f4,#132328);
+--head:light-dark(#0a4552,#0a3a45);--mine:light-dark(#0a6d80,#4fb8cb);--stripe:light-dark(#0a6d8022,#4fb8cb2b);--focus:#ffc929;--band:light-dark(#ffc92940,#ffc92926);--bar:light-dark(#8ea3a9,#6d868d);--red:light-dark(#c8102e,#ff6b78);--redbg:light-dark(#fdeaec,#3a161c);--amb:light-dark(#8a5300,#f3b04c);--on:light-dark(#fff,#06181c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.tm{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.1;margin:0}
+p,ul{margin:0;padding:0}ul{list-style:none}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:start}
+:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+[hidden]{display:none!important}
+.btn{min-height:44px;padding:8px 16px;border-radius:6px;background:var(--mine);color:var(--on);font-weight:600;text-align:center}
+.btn.alt{background:var(--soft);color:var(--ink)}
+.small{font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--head);color:#fff;padding:14px 16px 12px}
+header>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:end;justify-content:space-between}
+h1{font-size:34px}header p{font-size:14px;color:#cfe3e7}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top>div{max-width:1240px;margin:auto;padding:8px 16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:8px;padding:3px;margin-bottom:6px}
+.seg button{min-height:42px;border-radius:6px;font-weight:600;text-align:center}
+.seg [aria-pressed=true]{background:var(--mine);color:var(--on)}
+.days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.days button{min-height:48px;border-radius:6px;text-align:center;line-height:1.15;font-weight:600;position:relative}
+.days button small{display:block;white-space:nowrap;letter-spacing:-.01em;font-weight:500;font-size:13px;color:var(--mute)}
+.days [aria-pressed=true]{background:var(--head);color:#fff}.days [aria-pressed=true] small{color:#cfe3e7}
+.days button.clash small{color:var(--red);font-weight:600}.days [aria-pressed=true].clash small{color:#ffb3bb}
+main{max-width:1240px;margin:auto;padding:0 16px 80px}
+@media(min-width:1000px){.seg{display:none}main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:32px}main>section[hidden]{display:block!important}#plan{border-left:1px solid var(--line);padding-left:28px}}
+@media(max-width:700px){h1{font-size:28px}}
+</style>
+<header><div><h1>AdeptiCon 2027 planner</h1><p id="src">Unofficial. Built from the preview schedule updated December 20.</p></div></header>
+<div class="top"><div>
+<div class="seg"><button id="vfind" aria-pressed="true">Find events</button><button id="vplan" aria-pressed="false">My schedule</button></div>
+<div class="days" id="days"></div>
+</div></div>
+<main>
+<section id="find" aria-label="Find events">
+<style>
+.tools{padding:12px 0 8px;display:grid;gap:8px}
+#q{width:100%;min-height:46px;border:1.5px solid var(--bar);border-radius:8px;background:var(--bg);padding:8px 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:44px;padding:6px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-size:15px;font-weight:500;max-width:100%}
+select.chip{appearance:none;padding-right:30px;background-image:linear-gradient(45deg,#0000 50%,var(--mute) 50%),linear-gradient(-45deg,#0000 50%,var(--mute) 50%);background-size:6px 6px;background-repeat:no-repeat;background-position:calc(100% - 17px) 55%,calc(100% - 11px) 55%}
+.chip[aria-pressed=true],select.chip.set{border-color:var(--mine);background-color:var(--stripe);font-weight:600}
+.axis{position:relative;border-bottom:2px solid var(--ink);margin-top:4px;padding-top:4px}
+.axis .lane{position:relative;height:26px;margin-bottom:2px}
+.axis .lane button{position:absolute;top:0;height:26px;background:var(--mine);color:var(--on);border-radius:3px;font-size:13px;font-weight:600;padding:0 5px;overflow:hidden;white-space:nowrap;border:1px solid var(--bg)}
+.axis .lane .x{background:var(--red)}.axis .lane .s{opacity:.7}
+.ticks{position:relative;height:20px;font-size:13px;color:var(--mute)}.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.ticks span:first-child{transform:none}
+.list li{position:relative;border-bottom:1px solid var(--line)}
+.list li.h{padding:16px 0 4px;border-bottom:1px solid var(--ink);font-size:20px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;position:relative;padding:9px 0 17px}
+.row b{display:block;font-weight:600;line-height:1.25}.row .tm{font-size:17px;font-weight:600}
+.row .st{display:block;font-size:14px;font-weight:600}.st.hard{color:var(--red)}.st.softc{color:var(--amb)}.st.in{color:var(--mine)}
+.stripe,.bar{position:absolute}.stripe{top:0;bottom:0;background:var(--stripe);border-inline:1px solid var(--mine);pointer-events:none}
+.bar{bottom:5px;height:7px;border-radius:2px;background:var(--bar);pointer-events:none}.bar.x{background:var(--red)}.bar.s{background:var(--amb)}.bar.me{background:var(--mine)}
+.add{min-width:64px;min-height:44px;border-radius:6px;border:1.5px solid var(--mine);background:var(--bg);color:var(--mine);font-weight:600;text-align:center;padding:4px 10px}
+.add.on{background:var(--mine);color:var(--on)}
+.more{width:100%;margin:16px 0}
+.empty{padding:28px 0;display:grid;gap:12px;justify-items:start}
+</style>
+<div class="tools">
+<input id="q" type="search" placeholder="Search events, games, instructors or codes" aria-label="Search events" autocomplete="off">
+<div class="chips">
+<button class="chip" id="ffit" aria-pressed="false">Fits my schedule</button>
+<button class="chip" id="fgames" aria-pressed="false">My games</button>
+<button class="chip" id="ffree" aria-pressed="false">Free</button>
+<select class="chip" id="ftype" aria-label="Event type"></select>
+<select class="chip" id="ffrom" aria-label="Start time"><option value="">Any start</option></select>
+<button class="chip" id="fwin" aria-pressed="true" hidden></button>
+<button class="chip" id="fclear" hidden>Clear filters</button>
+</div>
+<p class="small" id="hint"></p>
+</div>
+<div class="axis" id="axis"></div>
+<ul class="list" id="list"><li class="empty">Loading the schedule…</li></ul>
+<button class="btn alt more" id="more" hidden>Show more</button>
+</section>
+<section id="plan" aria-label="My schedule" hidden>
+<style>
+#plan h2{font-size:26px;margin:18px 0 8px}#plan h3{font-size:20px;margin:16px 0 6px}
+.sum{display:flex;gap:4px 20px;flex-wrap:wrap;padding-top:14px}.sum b{font-size:20px}
+.clashes{display:grid;gap:10px;margin-top:12px}
+.clash1{background:var(--redbg);border-radius:8px;padding:12px}
+.clash1 strong{color:var(--red)}.clash1 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.clash1 .two>div{background:var(--bg);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;justify-content:space-between}
+.clash1 .two .btn{width:100%;padding-inline:6px}
+.lnk{min-height:44px;font-weight:600;color:var(--mine);text-decoration:underline;text-underline-offset:3px}
+.cal{position:relative;margin:8px 0 0 48px;border-left:1px solid var(--line)}
+.hr{position:absolute;left:0;right:0;border-top:1px solid var(--line)}.hr span{position:absolute;left:-48px;top:-10px;width:42px;text-align:end;font-size:13px;color:var(--mute)}
+.blk{position:absolute;background:var(--mine);color:var(--on);border:1.5px solid var(--bg);border-radius:5px;padding:4px 7px;overflow:hidden;line-height:1.2;font-size:14px}
+.blk b{display:block;font-weight:600;font-size:15px}.blk.x{background:var(--red)}.blk.s{background:var(--soft);color:var(--ink);border:1.5px dashed var(--mine)}
+.gap{position:absolute;left:4px;right:0;border:1.5px dashed var(--line);border-radius:5px;color:var(--mute);font-size:14px;font-weight:500;text-align:center;display:grid;place-content:center}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.pl b{display:block;font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 10px}
+</style>
+<div id="planbody"></div>
+<h3>Schedule updates</h3>
+<p class="small" id="upinfo">AdeptiCon says events can change through January 9. When a newer spreadsheet is out, download it from the event page and load it here. Your picks stay, and any that moved are marked.</p>
+<div class="acts"><label class="btn alt" for="file" style="cursor:pointer">Load newer .xlsx</label><input id="file" type="file" accept=".xlsx" style="position:absolute;opacity:0;width:1px;height:1px"><button class="btn alt" id="reset" hidden>Use built-in schedule</button></div>
+<p class="small"><a href="https://web.cvent.com/event/87256d17-b08a-4038-ab37-b47bbbea1702/websitePage:645d57e4-75eb-4769-b2c0-f201a0bfc6ce" style="color:var(--mine)">Official event page</a>. Check times and rooms there before you register. This planner does not register you for anything.</p>
+<p class="small" id="sync" role="status" style="margin-top:8px"></p>
+</section>
+</main>
+<style>
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(760px,100vw);max-width:100vw;max-height:92vh;max-height:92dvh;border-radius:12px;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#04101499}
+@media(max-width:700px){dialog{margin:auto 0 0;border-radius:14px 14px 0 0;width:100vw}}
+.dh{position:sticky;top:0;z-index:3;background:var(--head);color:#fff;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:start}
+.dh h2{font-size:24px}.dh p{font-size:15px;color:#d8eaed;margin-top:3px}
+.x1{width:44px;height:44px;font-size:28px;line-height:1;text-align:center;color:#fff}
+.db{padding:14px 16px 28px}.db h3{font-size:21px;margin:22px 0 4px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:12px;font-size:15px}.facts span{color:var(--mute)}
+.verdict{padding:10px 12px;border-radius:8px;background:var(--soft);margin-bottom:12px;font-weight:500}.verdict.hard{background:var(--redbg);color:var(--red);font-weight:600}
+.band{position:absolute;top:0;bottom:0;background:var(--band);border-inline:2px solid var(--focus);pointer-events:none}
+.db .chips{margin:8px 0}summary{min-height:44px;padding:10px 0;font-weight:600;color:var(--mine);cursor:pointer}#oq{flex:1 1 170px;padding:6px 12px}
+#games label{display:flex;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--line)}#games input[type=checkbox]{width:22px;height:22px;accent-color:var(--mine)}#games label span{margin-left:auto}
+#toast{position:fixed;left:16px;right:16px;top:auto;bottom:16px;max-width:520px;height:fit-content;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:20;border:0;width:auto}
+#toast button{min-height:44px;padding:0 12px;font-weight:600;text-decoration:underline;color:inherit;flex:none}
+</style>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<dialog id="games" aria-label="My games"></dialog>
+<div id="toast" role="status" popover="manual" hidden><span></span><button></button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), D=1440, DN=['Wednesday','Thursday','Friday','Saturday','Sunday'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DATA_V='2026-12-20', LS='adepticon27.';
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(LS+k))??d}catch{return d}}, put=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v));return true}catch{return false}};
+
+/* ---------- time helpers: minutes since Wednesday 7 April, midnight ---------- */
+const clock=m=>{m=((m%D)+D)%D;const h=Math.floor(m/60),n=m%60;return (h%12||12)+(n?':'+String(n).padStart(2,'0'):'')+(h<12?' AM':' PM')};
+const short=m=>{const h=Math.floor((((m%D)+D)%D)/60);return (h%12||12)+(h<12?'a':'p')};
+const dur=m=>{const h=Math.floor(m/60),n=m%60;return (h?h+'h':'')+(h&&n?' ':'')+(n||!h?n+'m':'')};
+const dayOf=e=>e.s==null?1:Math.floor(e.s/D);
+const when=e=>e.s==null?'All weekend':e.point?clock(e.s):clock(e.s)+' to '+(Math.floor(e.e/D)>dayOf(e)&&e.long?DN[Math.floor(e.e/D)]?.slice(0,3)+' ':'')+clock(e.e);
+const price=e=>e.c?'$'+e.c:'Free';
+
+/* ---------- events ---------- */
+let EV=[], BY=new Map();
+const dayTag=/\s*\([^()]*Day \d[^()]*\)$/;
+function load(rows){
+  EV=rows.map(r=>{const[id,t,ty,g,s,e,c,cap,exp,mat,who,fmt,sk]=r;const o={id,t,ty,g,s,e,c:c||0,cap,exp,mat,who,fmt,sk};
+    o.point=s!=null&&s===e; o.long=s!=null&&e-s>960; o.weekend=s==null;
+    // drop-ins and multi-day spans never count as a hard clash
+    o.drop=ty==='Open Play'||(cap==null&&(ty==='Learn to Play'||ty==='Paint & Take'));
+    o.soft=o.drop||o.long||o.weekend||o.point;
+    o.part=dayTag.test(t)?t.replace(dayTag,'')+'|'+ty:''; o.hay=(t+' '+g+' '+ty+' '+who+' '+id).toLowerCase(); return o});
+  EV.sort((a,b)=>(a.s??1800)-(b.s??1800)||a.e-b.e||a.t.localeCompare(b.t));
+  BY=new Map(EV.map(e=>[e.id,e]));
+}
+/* ---------- picks ---------- */
+let P=new Map(Object.entries(get('picks',{}))), G=new Set(get('games',[]));
+const planned=()=>[...P].filter(([i,p])=>p.k==='p'&&BY.has(i)).map(([i])=>BY.get(i)).sort((a,b)=>(a.s??0)-(b.s??0));
+const over=(a,b)=>a.s==null||b.s==null?0:a.point||b.point?((a.point?b.s<a.s&&a.s<b.e:a.s<b.s&&b.s<a.e)?1:0):Math.max(0,Math.min(a.e,b.e)-Math.max(a.s,b.s));
+const okd=(a,b)=>P.get(a.id)?.ok?.includes(b.id)||P.get(b.id)?.ok?.includes(a.id);
+const hard=(a,b)=>!a.soft&&!b.soft&&!okd(a,b)&&over(a,b)>0;
+let MINE=[];
+function status(e){
+  const h=MINE.filter(p=>p!==e&&!(p.long&&p.drop)&&over(p,e)).sort((a,b)=>hard(e,b)-hard(e,a)||over(e,b)-over(e,a));
+  return{h,lvl:!h.length?'':hard(e,h[0])?'hard':'softc'};
+}
+const clashes=()=>{const o=[];MINE.forEach((a,i)=>MINE.slice(i+1).forEach(b=>hard(a,b)&&o.push([a,b])));return o};
+function save(){
+  const ok=put('picks',Object.fromEntries(P))&put('games',[...G]);
+  $('sync').textContent=ok?'Your picks are saved in this browser, on this device only. Clearing its site data removes them.':'This browser is blocking storage, so your picks will be lost when you close this page.';
+}
+function setPick(id,v,msg){
+  const old=P.get(id),e=BY.get(id);
+  if(v)P.set(id,{t:e?.t??old?.t,s:e?e.s:old?.s,e:e?e.e:old?.e,...(old?.ok?{ok:old.ok}:{}),...v});else P.delete(id);
+  save();draw();
+  if(msg)toast(msg,'Undo',()=>{old?P.set(id,old):P.delete(id);save();draw()});
+}
+function toggle(id){
+  const e=BY.get(id),p=P.get(id);if(!e)return;
+  if(p?.k==='p')return setPick(id,null,'Removed '+e.t);
+  const st=status(e);
+  const rest=e.part?EV.filter(x=>x.part===e.part&&x.t!==e.t&&P.get(x.id)?.k!=='p'):[];
+  setPick(id,{k:'p'},st.lvl==='hard'?'Added. It overlaps '+st.h[0].t+'.':'Added '+e.t);
+  if(rest.length)toast('Added. This event has '+rest.length+' more '+(rest.length>1?'parts':'part')+' on other days.',rest.length>1?'Add them all':'Add it too',()=>{rest.forEach(x=>{P.set(x.id,{k:'p',t:x.t,s:x.s,e:x.e});save()});draw()});
+}
+let tt;
+function toast(m,a,fn){const t=$('toast');t.firstChild.textContent=m;t.lastChild.textContent=a||'Close';t.lastChild.onclick=()=>{hide();fn&&fn()};const hide=()=>{t.hidden=true;try{t.hidePopover()}catch{}};
+  t.hidden=false;try{t.hidePopover();}catch{}try{t.showPopover()}catch{}clearTimeout(tt);tt=setTimeout(hide,7000)}
+
+/* ---------- state ---------- */
+const S=Object.assign({day:1,view:'find',q:'',fit:false,mine:false,free:false,type:'',from:'',win:null},get('ui',{}));S.win=null;S.q='';
+let shown=70, cur=null;
+const matches=(e,anyDay)=>{
+  if(!anyDay&&S.day>=0&&!(e.weekend&&S.day>0)&&dayOf(e)!==S.day)return false;
+  if(S.q&&!S.q.toLowerCase().split(/\s+/).every(w=>e.hay.includes(w)))return false;
+  if(S.type&&e.ty!==S.type||S.free&&e.c||S.mine&&!G.has(e.g))return false;
+  if(S.from!==''&&(e.s==null||e.s%D<+S.from))return false;
+  if(S.win&&(e.s==null||e.s<S.win[0]||e.e>S.win[1]||e.point))return false;
+  if(S.fit&&P.get(e.id)?.k!=='p'&&status(e).lvl==='hard')return false;
+  return true};
+const AX=[7*60,24*60]; // the day axis runs 7 AM to midnight
+const pc=(m,lo,hi)=>Math.min(100,Math.max(0,(m-lo)/(hi-lo)*100));
+const span=(a,b,lo,hi)=>{const l=pc(a,lo,hi),r=pc(b,lo,hi);return`left:${l.toFixed(2)}%;width:${Math.max(r-l,.8).toFixed(2)}%`};
+const inside=(e,lo,hi)=>e.s!=null&&e.s<hi&&(e.e>lo||e.point&&e.s>=lo);
+
+function addBtn(e){const k=P.get(e.id)?.k;return`<button class="add ${k==='p'?'on':''}" data-add="${esc(e.id)}" aria-pressed="${k==='p'}" aria-label="${k==='p'?'Remove':'Add'} ${esc(e.t)}">${k==='p'?'Added':'Add'}</button>`}
+function stText(e,st){const k=P.get(e.id)?.k;
+  const a=k==='p'?'<span class="st in">In my schedule</span>':k==='b'?'<span class="st in">Backup</span>':'';
+  if(!st.h.length)return a;const o=st.h[0],m=st.h.length>1?` and ${st.h.length-1} more`:'';
+  return a+(st.lvl==='hard'?`<span class="st hard">Overlaps ${esc(o.t)} by ${dur(over(e,o))}${m}</span>`:`<span class="st softc">${e.drop||o.drop?'Drop-in, runs':'Runs'} alongside ${esc(o.t)}${m}</span>`)}
+function rowHTML(e,showDay){
+  const st=status(e),lo=dayOf(e)*D+AX[0],hi=dayOf(e)*D+AX[1],k=P.get(e.id)?.k;
+  let g='';
+  if(e.s!=null){g=MINE.filter(p=>!p.long&&p!==e&&inside(p,lo,hi)).map(p=>`<i class="stripe" style="${span(p.s,p.e,lo,hi)}"></i>`).join('')
+    +`<i class="bar ${k==='p'?'me':''}" style="${span(e.s,e.e,lo,hi)}"></i>`
+    +st.h.filter(p=>!p.long||e.long).map(p=>`<i class="bar ${hard(e,p)?'x':'s'}" style="${span(Math.max(e.s,p.s),Math.min(e.e,p.e),lo,hi)}"></i>`).join('')}
+  return`<li>${g}<div class="row"><button data-open="${esc(e.id)}"><span class="tm">${showDay&&e.s!=null?DN[dayOf(e)].slice(0,3)+' ':''}${when(e)}</span><b>${esc(e.t)}</b><span class="small">${esc(e.g===e.ty?e.ty:e.g+', '+e.ty.toLowerCase())}, ${price(e)}${e.who?', '+esc(e.who):''}</span>${stText(e,st)}</button>${addBtn(e)}</div></li>`}
+
+function lanes(evs){const L=[];evs.forEach(e=>{let i=L.findIndex(l=>l.at(-1).e<=e.s);if(i<0){L.push([]);i=L.length-1}L[i].push(e)});return L}
+function drawDays(){
+  const c=clashes();
+  $('days').innerHTML=['All',...DN].map((n,i)=>{const d=i-1,m=MINE.filter(e=>e.s!=null&&(d<0||dayOf(e)===d)).length,x=c.filter(p=>d<0||p.some(e=>dayOf(e)===d)).length;
+    return`<button data-day="${d}" aria-pressed="${S.day===d}" class="${x?'clash':''}" aria-label="${n}, ${m} picked, ${x} overlaps">${i?n.slice(0,3)+' '+(6+i):'All'}<small>${x?x+(x>1?' clashes':' clash'):m?m+' picked':'&nbsp;'}</small></button>`}).join('');
+  $('vplan').textContent='My schedule'+(MINE.length?` (${MINE.length})`:'');
+}
+function drawFind(){
+  const T=$('ftype');if(!T.options.length||T.dataset.n!=EV.length){T.dataset.n=EV.length;T.innerHTML='<option value="">All types</option>'+[...new Set(EV.map(e=>e.ty))].sort().map(t=>`<option>${esc(t)}</option>`).join('')}
+  T.value=S.type;$('ffrom').value=S.from;T.classList.toggle('set',!!S.type);$('ffrom').classList.toggle('set',S.from!=='');
+  $('ffit').setAttribute('aria-pressed',S.fit);$('fgames').setAttribute('aria-pressed',S.mine);$('ffree').setAttribute('aria-pressed',S.free);
+  $('fgames').textContent=G.size?`My games (${G.size})`:'My games';
+  $('fwin').hidden=!S.win;if(S.win)$('fwin').textContent=`Inside ${clock(S.win[0])} to ${clock(S.win[1])} ×`;
+  $('fclear').hidden=!(S.q||S.type||S.from!==''||S.fit||S.mine||S.free||S.win);
+  const ax=$('axis');ax.hidden=S.day<0;
+  if(S.day>=0){const lo=S.day*D+AX[0],hi=S.day*D+AX[1];
+    ax.innerHTML=lanes(MINE.filter(e=>!e.long&&!e.point&&inside(e,lo,hi))).map(l=>`<div class="lane">${l.map(e=>`<button data-open="${esc(e.id)}" class="${MINE.some(p=>p!==e&&hard(p,e))?'x':e.soft?'s':''}" style="${span(e.s,e.e,lo,hi)}">${esc(e.t)}</button>`).join('')}</div>`).join('')
+    +'<div class="ticks">'+[7,10,13,16,19,22].map(h=>`<span style="left:${pc(h*60,...AX)}%">${short(h*60)}</span>`).join('')+'</div>'}
+  const r=EV.filter(e=>matches(e));
+  $('hint').textContent=`${r.length.toLocaleString()} event${r.length===1?'':'s'}. `+(MINE.length?'Stripes are your picks; a red bar is a clash. Tap an event to see what else is on.':'Add an event and its hours become a stripe down this list, so anything crossing it is a clash.');
+  let last='',h='';
+  r.slice(0,shown).forEach(e=>{const k=e.s==null?'All weekend':(S.day<0?DN[dayOf(e)]+' ':'')+clock(e.s);if(k!==last){h+=`<li class="h tm">${k}</li>`;last=k}h+=rowHTML(e)});
+  if(!r.length){const o=S.day>=0?EV.filter(e=>matches(e,true)).length:0;h=`<li class="empty"><p>No events match${S.day>=0?' on '+DN[S.day]:''}.</p>${o&&!S.win?`<button class="btn" data-all>Show ${o} on other days</button>`:''}<button class="btn alt" data-clear>Clear filters</button></li>`}
+  $('list').innerHTML=h;$('more').hidden=r.length<=shown;$('more').textContent=`Show more (${r.length-shown} left)`;
+}
+function dayCal(d){
+  const all=MINE.filter(e=>e.s!=null&&!e.long&&dayOf(e)===d), run=MINE.filter(e=>e.weekend&&d>0||e.long&&e.s<(d+1)*D&&e.e>d*D+360);
+  let h=`<h2>${DN[d]}, April ${7+d}</h2>`+run.map(e=>`<div class="pl"><button data-open="${esc(e.id)}"><b>${esc(e.t)}</b><span class="small">${e.weekend?'All weekend':'Running: '+when(e)}</span></button>${addBtn(e)}</div>`).join('');
+  if(!all.length)return h+`<div class="empty"><p class="small">Nothing with a set time yet.</p><button class="btn alt" data-goto="${d}">Find ${DN[d]} events</button></div>`;
+  const lo=Math.min(d*D+480,Math.floor(all[0].s/60)*60),end=Math.max(...all.map(e=>e.e)),hi=Math.max(d*D+1380,Math.ceil(end/60)*60),PX=.85,y=m=>(m-lo)*PX;
+  for(let m=lo;m<=hi;m+=60)h+=m===lo?`<div class="cal" style="height:${y(hi)+12}px"><div class="hr" style="top:0"><span>${short(m)}</span></div>`:`<div class="hr" style="top:${y(m)}px"><span>${short(m)}</span></div>`;
+  // overlapping picks sit side by side, group by group
+  let grp=[],ge=-1;const flush=()=>{if(!grp.length)return;const L=lanes(grp),w=100/L.length;L.forEach((l,i)=>l.forEach(e=>{const x=MINE.some(p=>p!==e&&hard(p,e));h+=`<button class="blk ${x?'x':e.soft?'s':''}" data-open="${esc(e.id)}" style="top:${y(e.s)}px;height:${Math.max((e.e-e.s)*PX,30)}px;left:${i*w}%;width:${w}%"><b>${esc(e.t)}</b>${when(e)}</button>`}));grp=[]};
+  let free=d*D+480;const gap=(a,b)=>{if(b-a>=60)h+=`<button class="gap" data-gap="${a},${b}" style="top:${y(a)+3}px;height:${(b-a)*PX-6}px">${dur(b-a)} free. Find something that fits</button>`};
+  all.forEach(e=>{const ve=Math.max(e.e,e.s+36);if(e.s>=ge){flush();if(e.s>free)gap(Math.max(free,lo),e.s);ge=ve}else ge=Math.max(ge,ve);grp.push(ve>e.e&&e.point?{...e}:e);free=Math.max(free,e.e)});flush();
+  if(free<d*D+1380)gap(free,d*D+1380);
+  return h+'</div>'}
+function drawPlan(){
+  const c=clashes().filter(p=>S.day<0||p.some(e=>dayOf(e)===S.day)),all=clashes().length,total=MINE.reduce((a,e)=>a+e.c,0);
+  let h=`<div class="sum"><span><b class="tm">${MINE.length}</b> picked</span><span><b class="tm">$${total.toLocaleString()}</b> in event fees</span><span><b class="tm">${all}</b> to decide</span></div>`;
+  const moved=[...P].filter(([i,p])=>{const e=BY.get(i);return!e||e.s!==p.s||e.e!==p.e});
+  if(moved.length)h+='<h3>Changed since you picked them</h3>'+moved.map(([i,p])=>{const e=BY.get(i);return`<div class="pl"><div><b>${esc(p.t||i)}</b><span class="small">${e?`Was ${p.s==null?'all weekend':DN[Math.floor(p.s/D)]+' '+clock(p.s)}, now ${e.s==null?'all weekend':DN[dayOf(e)]+' '+when(e)}`:'No longer in the schedule'}</span></div><button class="add" data-${e?'seen':'drop'}="${esc(i)}">${e?'Got it':'Remove'}</button></div>`}).join('');
+  if(c.length)h+='<div class="clashes">'+c.map(([a,b])=>`<div class="clash1"><strong>${DN[Math.floor(Math.max(a.s,b.s)/D)]} ${clock(Math.max(a.s,b.s))}: ${dur(over(a,b))} overlap</strong><div class="two">${[[a,b],[b,a]].map(([k,o])=>`<div><button data-open="${esc(k.id)}"><b>${esc(k.t)}</b><br><span class="small">${when(k)}, ${price(k)}</span></button><button class="btn" data-keep="${esc(k.id)}" data-back="${esc(o.id)}">Keep this</button></div>`).join('')}</div><span class="small">The other one moves to your backups.</span> <button class="lnk" data-both="${esc(a.id)},${esc(b.id)}">Keep both anyway</button></div>`).join('')+'</div>';
+  const ds=S.day>=0?[S.day]:[0,1,2,3,4].filter(d=>MINE.some(e=>e.s!=null&&dayOf(e)===d));
+  h+=ds.map(dayCal).join('');
+  if(!MINE.length&&S.day<0)h+='<div class="empty"><p>Your schedule is empty. Add events and they show up here on a day calendar, side by side where they overlap.</p><button class="btn" data-goto="1">Find events</button></div>';
+  const bk=[...P].filter(([i,p])=>p.k==='b'&&BY.has(i)).map(([i])=>BY.get(i)).sort((a,b)=>a.s-b.s);
+  if(bk.length)h+='<h3>Backups</h3>'+bk.map(e=>`<div class="pl"><button data-open="${esc(e.id)}"><b>${esc(e.t)}</b><span class="small">${e.s==null?'':DN[dayOf(e)].slice(0,3)+' '}${when(e)}, ${price(e)}</span></button>${addBtn(e)}</div>`).join('');
+  if(MINE.length)h+=`<div class="acts"><button class="btn" id="ics">Export to calendar</button><button class="btn alt" id="copy">Copy as text</button></div>`;
+  $('planbody').innerHTML=h;
+}
+function draw(){
+  MINE=planned();drawDays();drawFind();drawPlan();
+  $('find').hidden=S.view!=='find';$('plan').hidden=S.view!=='plan';$('vfind').setAttribute('aria-pressed',S.view==='find');$('vplan').setAttribute('aria-pressed',S.view==='plan');
+  put('ui',{day:S.day,view:S.view,fit:S.fit,mine:S.mine,free:S.free,type:S.type,from:S.from});
+  if(cur&&$('dlg').open)openEv(cur,true);
+}
+
+/* ---------- event sheet: what else is on ---------- */
+const O={q:'',type:'',mine:false,n:30};
+function openEv(id,keep){
+  const e=BY.get(id);if(!e)return;const d=$('dlg');if(!keep){O.q='';O.type='';O.n=30;O.mine=false}cur=id;
+  const st=status(e),k=P.get(id)?.k,ses=EV.filter(x=>x!==e&&x.t===e.t&&x.g===e.g).sort((a,b)=>Math.abs(a.s-e.s)-Math.abs(b.s-e.s)),parts=e.part?EV.filter(x=>x!==e&&x.part===e.part&&x.t!==e.t):[];
+  const mini=x=>{const s=status(x),same=over(x,e)&&!x.soft;return`<div class="pl"><button data-open="${esc(x.id)}"><b>${x.s==null?'':DN[dayOf(x)].slice(0,3)+' '}${when(x)}</b>${x.t!==e.t?`<span class="small">${esc(x.t)}</span>`:''}${s.h.filter(p=>p!==e).length?stText(x,{h:s.h.filter(p=>p!==e),lvl:s.h.filter(p=>p!==e).some(p=>hard(x,p))?'hard':'softc'}):P.get(x.id)?.k==='p'?'<span class="st in">In my schedule</span>':'<span class="st in">Fits your schedule</span>'}</button>${k==='p'&&P.get(x.id)?.k!=='p'&&x.t===e.t?`<button class="add" data-swap="${esc(x.id)}">Switch</button>`:addBtn(x)}</div>`};
+  const top=keep?d.scrollTop:0,op=keep&&d.querySelector('details')?.open,foc=document.activeElement?.id==='oq'?[$('oq').selectionStart]:null;
+  d.innerHTML=`<div class="dh"><div><h2 id="dt">${esc(e.t)}</h2><p>${e.s==null?'':DN[dayOf(e)]+', '}${when(e)}${e.s!=null&&!e.point?' ('+dur(e.e-e.s)+')':''}</p></div><button class="x1" data-close aria-label="Close">×</button></div><div class="db">
+  <div class="facts"><div>${price(e)} <span>fee</span></div><div><span>Game:</span> ${esc(e.g)}</div><div><span>Type:</span> ${esc(e.ty)}</div>${e.cap?`<div>${e.cap} <span>places</span></div>`:''}${e.exp?`<div><span>Experience:</span> ${esc(e.exp)}</div>`:''}${e.mat?`<div><span>Materials provided:</span> ${esc(e.mat)}</div>`:''}${e.who?`<div><span>With</span> ${esc(e.who)}</div>`:''}${e.fmt?`<div>${esc(e.fmt)}</div>`:''}${e.sk?`<div><span>Level:</span> ${esc(e.sk)}</div>`:''}<div><span>${esc(e.id)}</span></div></div>
+  ${st.lvl==='hard'?`<div class="verdict hard">Overlaps ${st.h.filter(p=>hard(e,p)).map(p=>esc(p.t)+' ('+when(p)+') by '+dur(over(e,p))).join('; ')}</div>`:`<div class="verdict">${st.h.length?'Runs alongside '+esc(st.h[0].t)+', which is not counted as a clash.':MINE.length?'No clash with your schedule.':'Your schedule is empty, so nothing clashes yet.'}</div>`}
+  ${e.long?'<p class="small">The schedule lists this as one span across several days or a very long day, without daily hours, so it is never marked as a hard clash.</p>':e.drop?'<p class="small">No sign-up limit is listed or it is open play, so this is treated as drop-in and overlaps show in amber.</p>':''}
+  <div class="acts" style="margin:12px 0 0"><button class="btn ${k==='p'?'alt':''}" data-add="${esc(id)}">${k==='p'?'Remove from schedule':'Add to schedule'}</button>${k!=='b'?`<button class="btn alt" data-bk="${esc(id)}">${k==='p'?'Make it a backup':'Save as backup'}</button>`:`<button class="btn alt" data-un="${esc(id)}">Remove backup</button>`}<button class="btn alt" data-follow="${esc(e.g)}">${G.has(e.g)?'In my games':'Add to my games'}</button></div>
+  ${parts.length?`<h3>Other days of this event</h3>${parts.map(mini).join('')}`:''}
+  ${ses.length?`<h3>Same event at other times</h3>${ses.slice(0,3).map(mini).join('')}${ses.length>3?`<details><summary>${ses.length-3} more times</summary>${ses.slice(3).map(mini).join('')}</details>`:''}`:''}
+  <div id="same"></div></div>`;
+  if(e.s!=null)same(e);
+  if(!d.open)d.showModal();if(op&&d.querySelector('details'))d.querySelector('details').open=true;d.scrollTop=top;if(foc&&$('oq')){$('oq').focus();$('oq').setSelectionRange(foc[0],foc[0])}
+}
+function same(e){
+  const box=$('same');
+  box.innerHTML=`<h3>On at the same time</h3><p class="small" id="on"></p><div class="chips"><input class="chip" id="oq" type="search" placeholder="Filter these" aria-label="Filter events at the same time" autocomplete="off"><select class="chip" id="ot" aria-label="Type"><option value="">All types</option></select><button class="chip" id="om" aria-pressed="${O.mine}">My games</button></div><div class="axis" id="oa"></div><ul class="list" id="ol"></ul><button class="btn alt more" id="omore" hidden>Show more</button>`;
+  const all=EV.filter(x=>x!==e&&x.s!=null&&(e.point?x.s<=e.s&&x.e>e.s:x.point?x.s>=e.s&&x.s<=e.e:over(x,e)>0));
+  $('ot').innerHTML+=[...new Set(all.map(x=>x.ty))].sort().map(t=>`<option>${esc(t)}</option>`).join('');$('ot').value=O.type;$('oq').value=O.q;
+  const lo=e.s-90,hi=Math.min(e.e+90,e.s+D),step=[60,120,180,240].find(s=>(hi-lo)/s<=6)||360;
+  $('oa').innerHTML='<div class="ticks">'+Array.from({length:12},(_,i)=>Math.ceil(lo/step)*step+i*step).filter(m=>m<hi-10).map(m=>`<span style="left:${pc(m,lo,hi)}%;transform:translateX(${pc(m,lo,hi)<4?'0':'-50%'})">${short(m)}</span>`).join('')+'</div>';
+  const rank=x=>(P.get(x.id)?.k==='p'?0:G.has(x.g)?1:x.long||x.drop?3:2);
+  const paint=()=>{const w=O.q.toLowerCase().split(/\s+/).filter(Boolean),r=all.filter(x=>(!O.type||x.ty===O.type)&&(!O.mine||G.has(x.g))&&w.every(y=>x.hay.includes(y))).sort((a,b)=>rank(a)-rank(b)||Math.abs(a.s-e.s)-Math.abs(b.s-e.s)||a.e-b.e);
+    $('on').textContent=`${r.length} event${r.length===1?'':'s'} ${r.length===1?'crosses':'cross'} the yellow band, which is this event. Your picks and games come first, drop-ins last.`;
+    $('ol').innerHTML=r.slice(0,O.n).map(x=>`<li><i class="band" style="${span(e.s,e.e,lo,hi)}"></i><i class="bar ${P.get(x.id)?.k==='p'?'me':''}" style="${span(x.s,x.e,lo,hi)}"></i><div class="row"><button data-open="${esc(x.id)}"><span class="tm">${when(x)}</span><b>${esc(x.t)}</b><span class="small">${esc(x.g)}, ${price(x)}</span>${P.get(x.id)?.k==='p'?'<span class="st in">In my schedule</span>':P.get(x.id)?.k==='b'?'<span class="st in">Backup</span>':''}</button>${addBtn(x)}</div></li>`).join('')||'<li class="empty small">Nothing matches.</li>';
+    $('omore').hidden=r.length<=O.n;$('omore').textContent=`Show more (${r.length-O.n} left)`};
+  $('oq').oninput=v=>{O.q=v.target.value;O.n=30;paint()};$('ot').onchange=v=>{O.type=v.target.value;O.n=30;paint()};
+  $('om').onclick=()=>{if(!G.size)return pickGames();O.mine=!O.mine;$('om').setAttribute('aria-pressed',O.mine);paint()};$('omore').onclick=()=>{O.n+=40;paint()};paint();
+}
+function pickGames(){
+  const d=$('games'),n={};EV.forEach(e=>n[e.g]=(n[e.g]||0)+1);
+  d.innerHTML=`<div class="dh"><div><h2>My games</h2><p>Tick what you play, then filter to just those.</p></div><button class="x1" data-close aria-label="Close">×</button></div><div class="db"><input class="chip" style="width:100%" id="gq" type="search" placeholder="Find a game" aria-label="Find a game" autocomplete="off"><div id="gl"></div></div>`;
+  const p=()=>$('gl').innerHTML=Object.keys(n).filter(g=>g.toLowerCase().includes($('gq').value.toLowerCase())).sort((a,b)=>G.has(b)-G.has(a)||a.localeCompare(b)).map(g=>`<label><input type="checkbox" value="${esc(g)}" ${G.has(g)?'checked':''}>${esc(g)}<span class="small">${n[g]}</span></label>`).join('');
+  p();$('gq').oninput=p;$('gl').onchange=v=>{v.target.checked?G.add(v.target.value):G.delete(v.target.value);S.mine=G.size>0;save();draw()};
+  if(!d.open)d.showModal();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(ev.target.nodeName==='DIALOG')return ev.target.close();if(!b)return;const x=b.dataset;
+  if(x.add)toggle(x.add);else if(x.open)openEv(x.open);else if('close'in x)b.closest('dialog').close();
+  else if(x.day){S.day=+x.day;S.win=null;shown=70;draw();if(scrollY>$('find').parentNode.offsetTop)scrollTo(0,document.querySelector('.top').offsetTop)}
+  else if(x.keep){const o=BY.get(x.back);setPick(x.back,{k:'b'},'Moved '+o.t+' to backups')}
+  else if(x.both){const[a,c]=x.both.split(','),p=P.get(a);setPick(a,{k:'p',ok:[...(p.ok||[]),c]},'Keeping both')}
+  else if(x.bk)setPick(x.bk,{k:'b'},'Saved as a backup');else if(x.un||x.drop)setPick(x.un||x.drop,null,'Removed');
+  else if(x.seen)setPick(x.seen,{k:P.get(x.seen).k});
+  else if(x.swap){const o=cur,e=BY.get(x.swap),was=P.get(o);P.delete(o);save();P.set(e.id,{k:'p',t:e.t,s:e.s,e:e.e});save();cur=e.id;draw();toast('Switched to '+DN[dayOf(e)]+' '+clock(e.s),'Undo',()=>{P.delete(e.id);save();P.set(o,was);save();cur=o;draw()})}
+  else if(x.follow){G.has(x.follow)?G.delete(x.follow):G.add(x.follow);save();draw()}
+  else if(x.gap){S.win=x.gap.split(',').map(Number);S.day=Math.floor(S.win[0]/D);S.from='';S.q='';$('q').value='';S.view='find';shown=70;draw();scrollTo(0,0)}
+  else if(x.goto){S.day=+x.goto;S.view='find';shown=70;draw();scrollTo(0,0)}
+  else if('all'in x){S.day=-1;draw()}else if('clear'in x)clear();
+  else if(b.id==='copy')copy();else if(b.id==='ics')ics();
+});
+$('dlg').addEventListener('close',()=>cur=null);
+const clear=()=>{Object.assign(S,{q:'',type:'',from:'',fit:false,mine:false,free:false,win:null});$('q').value='';shown=70;draw()};
+$('fclear').onclick=clear;$('fwin').onclick=()=>{S.win=null;draw()};
+$('vfind').onclick=()=>{S.view='find';draw();scrollTo(0,0)};$('vplan').onclick=()=>{S.view='plan';draw();scrollTo(0,0)};
+$('ffit').onclick=()=>{S.fit=!S.fit;shown=70;draw()};$('ffree').onclick=()=>{S.free=!S.free;shown=70;draw()};
+$('fgames').onclick=()=>{if(S.mine){S.mine=false;draw()}else pickGames(),S.mine=G.size>0,draw()};
+$('ftype').onchange=e=>{S.type=e.target.value;shown=70;draw()};
+$('ffrom').innerHTML+=[8,9,10,11,12,13,14,15,16,17,18,19,20].map(h=>`<option value="${h*60}">From ${clock(h*60)}</option>`).join('');$('ffrom').onchange=e=>{S.from=e.target.value;shown=70;draw()};
+let qt;$('q').oninput=e=>{S.q=e.target.value.trim();shown=70;clearTimeout(qt);qt=setTimeout(drawFind,120)};
+$('more').onclick=()=>{shown+=100;drawFind()};
+
+/* ---------- export ---------- */
+function text(){let l='',o='AdeptiCon 2027';MINE.forEach(e=>{const d=e.s==null?'All weekend':DN[dayOf(e)]+', April '+(7+dayOf(e));if(d!==l){o+='\n\n'+d;l=d}o+='\n'+when(e)+'  '+e.t+' ('+e.id+', '+price(e)+')'});return o}
+async function copy(){try{await navigator.clipboard.writeText(text());toast('Schedule copied')}catch{toast('Copying was blocked by the browser')}}
+function ics(){
+  // Milwaukee is on daylight time in April: UTC is five hours ahead
+  const z=m=>new Date(Date.UTC(2027,3,7,5,m)).toISOString().replace(/[-:]|\.\d+/g,''),q=s=>s.replace(/([\\,;])/g,'\\$1');
+  const f=s=>s.replace(/(.{60})(?=.)/gu,'$1\r\n ');
+  const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AdeptiCon 2027 planner//EN',...MINE.filter(e=>e.s!=null).flatMap(e=>['BEGIN:VEVENT','UID:'+e.id+'@adepticon2027-planner','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART:'+z(e.s),'DTEND:'+z(e.e),f('SUMMARY:'+q(e.t)),f('DESCRIPTION:'+q(e.g+', '+e.id+', '+price(e))),'LOCATION:Baird Center\\, Milwaukee','END:VEVENT']),'END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar'}));a.download='adepticon-2027.ics';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9e3);
+}
+
+/* ---------- read a newer spreadsheet, in the browser ---------- */
+async function readXlsx(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf),td=new TextDecoder();let p=u.length-22;while(p>=0&&v.getUint32(p,true)!==0x06054b50)p--;if(p<0)throw Error('zip');
+  let n=v.getUint16(p+10,true),o=v.getUint32(p+16,true);const Z={};
+  while(n--){const nl=v.getUint16(o+28,true);Z[td.decode(u.subarray(o+46,o+46+nl))]=[v.getUint16(o+10,true),v.getUint32(o+20,true),v.getUint32(o+42,true)];o+=46+nl+v.getUint16(o+30,true)+v.getUint16(o+32,true)}
+  const xml=async f=>{const[m,sz,h]=Z[f],s=h+30+v.getUint16(h+26,true)+v.getUint16(h+28,true),b=u.subarray(s,s+sz);
+    const t=m?await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():td.decode(b);return new DOMParser().parseFromString(t,'text/xml')};
+  const tx=e=>[...e.getElementsByTagName('t')].map(t=>t.textContent).join('');
+  const ss=Z['xl/sharedStrings.xml']?[...(await xml('xl/sharedStrings.xml')).getElementsByTagName('si')].map(tx):[];
+  const sh=Object.keys(Z).filter(f=>/^xl\/worksheets\/[^/]+\.xml$/.test(f)).sort()[0],doc=await xml(sh);
+  const rows=[...doc.getElementsByTagName('row')].map(r=>{const a=[];[...r.getElementsByTagName('c')].forEach((c,i)=>{const L=(c.getAttribute('r')||'').replace(/\d/g,''),k=L?[...L].reduce((x,y)=>x*26+y.charCodeAt(0)-64,0)-1:i,t=c.getAttribute('t'),w=c.getElementsByTagName('v')[0]?.textContent??'';a[k]=t==='s'?ss[+w]:t==='inlineStr'?tx(c):w});return a});
+  const hi=rows.findIndex(r=>r.some(c=>/session code/i.test(c||''))),H=rows[hi].map(c=>String(c||'').toLowerCase()),ix=(...w)=>H.findIndex(h=>w.every(x=>h.includes(x)));
+  const C={id:ix('session','code'),t:ix('session','name'),ty:ix('event','type'),g:ix('category'),cap:ix('capacity'),x:ix('experienc'),m:ix('materia'),w:ix('instructor'),f:ix('seminar'),k:ix('skill'),s:ix('start'),e:H.findIndex(h=>h.startsWith('end')),c:ix('cost')};
+  if([C.id,C.t,C.s,C.e].some(i=>i<0))throw Error('columns');
+  const base=Date.UTC(2027,3,7)/6e4,time=c=>{if(c==null||c==='')return null;if(!isNaN(c))return Math.round((+c-46484)*D);const m=String(c).match(/(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+)(?::\d+)?\s*([AP])/i);if(m)return Date.UTC(+m[3]%100+2000,m[1]-1,+m[2],m[4]%12+(/p/i.test(m[6])?12:0),+m[5])/6e4-base;const i=Date.parse(String(c).replace(' ','T').replace(/Z?$/,'Z'));return isNaN(i)?null:i/6e4-base};
+  const s=c=>String(c??'').trim(),num=c=>s(c)===''?null:+s(c).replace(/[^\d.]/g,'');
+  return rows.slice(hi+1).filter(r=>/^[A-Z]{3}-\d+/.test(s(r[C.id]))).map(r=>{let a=time(r[C.s]),b=time(r[C.e]);if(a==null||b==null)a=b=null;return[s(r[C.id]),s(r[C.t]),s(r[C.ty]),s(r[C.g]),a,b,num(r[C.c])||0,num(r[C.cap]),s(r[C.x]),s(r[C.m]),s(r[C.w]),s(r[C.f]),s(r[C.k]).replace(/^TBD$/,'')]});
+}
+const own=n=>{$('src').textContent=`Unofficial. Using the spreadsheet you loaded: ${n.toLocaleString()} events.`;$('reset').hidden=false};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const r=await readXlsx(await f.arrayBuffer());if(r.length<50||!r.some(x=>x[4]>=0&&x[4]<7*D))throw Error('empty');load(r);const kept=put('sched',{v:DATA_V,r});own(r.length);draw();toast(`Loaded ${r.length.toLocaleString()} events`+(kept?' on this device.':', until you close this page.'))}
+  catch{toast('That file could not be read as the AdeptiCon schedule. Nothing changed.')}};
+$('reset').onclick=()=>{put('sched',null);location.reload()};
+
+/* ---------- start ---------- */
+async function start(){
+  const up=get('sched',null);
+  if(up?.v===DATA_V&&up.r?.length){load(up.r);own(up.r.length)}
+  else try{load(await(await fetch('events.json')).json())}catch{$('list').innerHTML='<li class="empty">The schedule did not load. Reload the page to try again.</li>';return}
+  draw();save();
+}
+start();
+}
+</script>
+</body>
+</html>
